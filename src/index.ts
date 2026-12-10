@@ -13,6 +13,7 @@ const { execFile } = require('node:child_process')
 const multer = require('multer')
 const sharp = require('sharp')
 const sqlite3 = require('../sqlite-compat.js').verbose()
+const fullAiUpgradeUrl = 'https://openoceanos.com/upgrade/'
 const activeAnalyses = new Set<string>()
 const intakePhotoUpload = multer({
   storage: multer.memoryStorage(),
@@ -256,6 +257,7 @@ module.exports = (app: ServerAPI): Plugin => {
           Equipment records, manual entry, photographs and documents remain available when the trial is used up.</p>
           <p>Trial analysis sends your equipment photographs to the OpenOceanOS trial service and OpenAI.
           Review photographs for personal information before submitting. Results require your review.</p>
+          <p><a href="${fullAiUpgradeUrl}">Request a Full AI Upgrade</a></p>
           <a href="/plugins/signalk-quartermaster/home">Return to Quartermaster</a>
           <script>fetch('ai/status').then(r=>r.json()).then(s=>{
           document.getElementById('status').textContent=s.ok?(s.mode==='trial'?
@@ -293,7 +295,8 @@ module.exports = (app: ServerAPI): Plugin => {
         const renderVesselHome = (
           _storedName: string, assets: HomeAsset[], error = ''
         ) => renderHome(details.Name, assets, error, details).replace('</body>',
-          '<p style="padding:16px;text-align:center"><a href="/plugins/signalk-quartermaster/ai">AI access and remaining trial lookups</a></p></body>')
+          `<p style="padding:16px;text-align:center"><a href="/plugins/signalk-quartermaster/ai">AI access and remaining trial lookups</a> ·
+          <a href="${fullAiUpgradeUrl}">Request a Full AI Upgrade</a></p></body>`)
         const dbPath = path.join(
           dataDir,
           currentSettings.databaseFile || 'quartermaster.db'
@@ -1898,6 +1901,9 @@ module.exports = (app: ServerAPI): Plugin => {
                               id="analysis-message"
                               aria-live="polite"
                             ></p>
+                            <p id="analysis-upgrade" hidden>
+                              <a href="${fullAiUpgradeUrl}">Request a Full AI Upgrade</a>
+                            </p>
 
                             <script>
                               (() => {
@@ -1911,14 +1917,24 @@ module.exports = (app: ServerAPI): Plugin => {
                                     'analysis-message'
                                   )
 
-                                if (!button || !message) {
+                                const upgrade = document.getElementById('analysis-upgrade')
+
+                                if (!button || !message || !upgrade) {
                                   return
                                 }
 
                                 const trialMode = ${currentSettings.aiMode === 'trial' ? 'true' : 'false'}
+                                const showExhaustedTrial = () => {
+                                  message.textContent = 'You’ve used all five AI identifications in your trial. Manual equipment entry remains available.'
+                                  upgrade.hidden = false
+                                }
                                 if (trialMode) {
                                   fetch('/plugins/signalk-quartermaster/ai/status', {credentials: 'same-origin'})
                                     .then(r => r.json()).then(s => {
+                                      if (s.ok && s.remaining === 0 && !s.pending) {
+                                        showExhaustedTrial()
+                                        return
+                                      }
                                       message.textContent = s.ok ? s.remaining + ' of 5 AI identifications remaining. ' +
                                         (s.pending ? s.pending + ' pending. ' : '') +
                                         'Photographs are sent to OpenOceanOS and OpenAI for identification.' : s.error
@@ -1965,6 +1981,12 @@ module.exports = (app: ServerAPI): Plugin => {
                                             'read-write access, ' +
                                             'then try again.'
                                         )
+                                      }
+
+                                      if (trialMode && response.status === 402) {
+                                        showExhaustedTrial()
+                                        button.disabled = false
+                                        return
                                       }
 
                                       if (!response.ok) {
