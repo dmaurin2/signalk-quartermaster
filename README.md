@@ -49,6 +49,10 @@ Manual entry and existing records remain available without AI service access.
 
 Replace `PI_ADDRESS` with your own server address and use your actual Signal K port.
 
+## Full AI upgrade
+
+Using the five-identification trial? [Request a Full AI Upgrade](https://openoceanos.com/upgrade/) for pricing and activation instructions for your existing Signal K installation.
+
 ## Documentation
 
 - [Installation and network setup](docs/INSTALLATION.md)
